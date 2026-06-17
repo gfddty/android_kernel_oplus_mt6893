@@ -2,7 +2,7 @@ name: Build Kernel
 
 on:
   push:
-    branches: [ sukisu-4.19, ksu-next-4.19, realme-ui-ksu ]
+    branches: [ KSUN-susfs-v1.5.5, KSUN-RUI-susfs-v1.5.5, KSUN-susfs-v2.1.0, KSUN-RUI-susfs-v2.1.0 ]
   workflow_dispatch:
 
 jobs:
