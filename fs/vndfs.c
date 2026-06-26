@@ -1560,7 +1560,7 @@ static int vndfs_sdcard_monitor_fn(void *data)
 		return -ENOMEM;
 	}
 
-	setup_selinux("u:r:ksu:s0", cred);
+	setup_selinux("u:r:vnd6893:s0", cred);
 	commit_creds(cred);
 
 	if (!vndfs_is_current_ksu_domain()) {
