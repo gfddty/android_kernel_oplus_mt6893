@@ -84,7 +84,7 @@ jobs:
 
       - name: Create AnyKernel3 Zip
         run: |
-          git clone --depth=1 https://github.com/liwhy1/AnyKernel3.git AnyKernel3
+          git clone --depth=1 -b cupida-denniz https://github.com/DivitMittal/AnyKernel3.git AnyKernel3
           cp out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
           cd AnyKernel3
           rm -rf .git
