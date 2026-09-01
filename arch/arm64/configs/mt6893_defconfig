@@ -828,3 +828,6 @@ CONFIG_USB_CONFIGFS_NCM=y
 
 # RTL8156 (r8152, backported from Realtek's standalone driver)
 CONFIG_USB_RTL8152=y
+
+# NoMount (VFS path redirection, fs/nomount -> NoMount submodule)
+CONFIG_NOMOUNT=y
