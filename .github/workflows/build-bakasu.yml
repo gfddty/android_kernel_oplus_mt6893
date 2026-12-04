@@ -38,7 +38,9 @@ jobs:
           set -euo pipefail
           git submodule deinit -f KernelSU || true
           git config -f .gitmodules --remove-section submodule.KernelSU || true
-          rm -rf KernelSU .git/modules/KernelSU
+          rm -rf .git/modules/KernelSU
+          git rm -rf --cached KernelSU >/dev/null 2>&1 || true
+          rm -rf KernelSU
           git clone --depth=1 -b "${BAKASU_REF}" https://github.com/Baka-SU/BakaSU.git KernelSU
           # BakaSU 的 Kbuild 要求 KernelSU/.git 存在，否则报
           # "You should use BakaSU as a git submodule instead of copying code directly"
@@ -76,7 +78,7 @@ jobs:
           } >> "$OUT"
           echo '--- 生成的 KSU 相关行 ---'
           grep -nE 'KSU|IKHEADERS|KALLSYMS_ALL|NOMOUNT' "$OUT" || true
-          echo "DEFCONFIG_NAME=${OUT}" >> "$GITHUB_ENV"
+          echo "DEFCONFIG_NAME=bakasu_${DEF}" >> "$GITHUB_ENV"
           echo "已生成 $OUT"
 
       - name: Build kernel
