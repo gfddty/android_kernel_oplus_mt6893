@@ -1,0 +1,127 @@
+name: Build Redmi K50 Ultra (diting) Kernel 5.10
+
+# 目标：红米 K50 Ultra / 小米 12T Pro（codename: diting，型号 22081212C，SM8475），内核 5.10。
+# 默认源码：LowTension/android_kernel_xiaomi_sm8475（CLO 5.10.237，含 techpack，vendor/diting_defconfig = Baalam）。
+# 本工作流放在「你拥有的任意仓库」即可运行（它用 repository: 输入从外部 checkout 内核源码，不需要 fork 内核库）。
+# 第 1 步打印真实内核版本 + 列出 defconfig，选错树当轮即暴露，不白等。
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo:
+        description: "内核源码仓库 owner/repo"
+        required: true
+        default: "LowTension/android_kernel_xiaomi_sm8475"
+      kernel_ref:
+        description: "分支/标签"
+        required: true
+        default: "main"
+      defconfig:
+        description: "defconfig（相对 arch/arm64/configs，可带 vendor/ 前缀）"
+        required: true
+        default: "vendor/diting_defconfig"
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.inputs.kernel_repo }}
+          ref: ${{ github.event.inputs.kernel_ref }}
+          submodules: recursive
+          fetch-depth: 1
+          path: ksrc
+
+      - name: Show kernel version + defconfig (fail-fast)
+        working-directory: ksrc
+        run: |
+          set -euo pipefail
+          echo "===== Makefile version ====="
+          grep -E '^(VERSION|PATCHLEVEL|SUBLEVEL|EXTRAVERSION)\s*=' Makefile || true
+          echo "kernelversion = $(make -s kernelversion 2>/dev/null || echo unknown)"
+          echo "===== defconfig check ====="
+          test -f "arch/arm64/configs/${{ github.event.inputs.defconfig }}" \
+            && echo "[OK] 存在: arch/arm64/configs/${{ github.event.inputs.defconfig }}" \
+            || { echo "[FAIL] 找不到 arch/arm64/configs/${{ github.event.inputs.defconfig }}"; ls arch/arm64/configs | head; exit 1; }
+          echo "===== techpack present? =====" ; ls -d techpack 2>/dev/null && echo "[OK] techpack 在树上" || echo "[WARN] 无 techpack"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential curl flex \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi git \
+            libncurses5-dev libssl-dev python3 python3-pip zip unzip cpio kmod \
+            device-tree-compiler
+
+      - name: Set up Proton Clang
+        run: git clone --depth=1 https://github.com/kdrag0n/proton-clang.git toolchain/proton-clang
+
+      - name: Configure (defconfig)
+        working-directory: ksrc
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/toolchain/proton-clang/bin:$PATH"
+          make O=out ARCH=arm64 CC=clang \
+            CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            "${{ github.event.inputs.defconfig }}"
+
+      - name: Build kernel Image + dtbo
+        working-directory: ksrc
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/toolchain/proton-clang/bin:$PATH"
+          make O=out ARCH=arm64 SUBARCH=arm64 \
+            CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip \
+            HOSTCC=gcc HOSTCXX=g++ \
+            CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CLANG_TRIPLE=aarch64-linux-gnu- CONFIG_NO_ERROR_ON_MISMATCH=y \
+            -j"$(nproc)" 2>&1 | tee build.log
+          echo "===== boot artifacts ====="
+          ls -la out/arch/arm64/boot/ | grep -iE 'Image|dtb|dtbo' || true
+          make O=out ARCH=arm64 dtbo.img 2>/dev/null || true
+          ls -la out/arch/arm64/boot/*.img 2>/dev/null || true
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diting-build-log
+          path: ksrc/build.log
+          if-no-files-found: warn
+
+      - name: Upload kernel Image + dtbo
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diting-Image
+          path: |
+            ksrc/out/arch/arm64/boot/Image
+            ksrc/out/arch/arm64/boot/Image.gz
+            ksrc/out/arch/arm64/boot/dtbo.img
+            ksrc/out/arch/arm64/boot/dtb.img
+          if-no-files-found: warn
+
+      - name: Package AnyKernel3 (best-effort)
+        if: success()
+        working-directory: ksrc
+        run: |
+          set -euo pipefail
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3 || { echo "AnyKernel3 clone failed, skip"; exit 0; }
+          cp out/arch/arm64/boot/Image.gz AnyKernel3/ 2>/dev/null || cp out/arch/arm64/boot/Image AnyKernel3/
+          cp out/arch/arm64/boot/dtbo.img AnyKernel3/ 2>/dev/null || true
+          cd AnyKernel3 && rm -rf .git
+          ZIP="diting_5.10_$(date +%Y%m%d%H%M).zip"
+          zip -r9 "$ZIP" . >/dev/null
+          mv "$ZIP" "$GITHUB_WORKSPACE/"
+
+      - name: Upload flashable zip (best-effort)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diting-AnyKernel3
+          path: diting_5.10_*.zip
+          if-no-files-found: warn
