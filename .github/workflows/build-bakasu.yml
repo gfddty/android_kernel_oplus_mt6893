@@ -1,0 +1,139 @@
+name: Build BakaSU Kernel (OPPO K9 Pro 5G · mt6893)
+
+# 用法：放进 DivitMittal/android_kernel_oplus_mt6893 的 fork（分支 resukisu-susfs-kpm）
+# 的 .github/workflows/ 下，然后在 Actions 里手动 Run workflow。
+# 作用：把内核里的 ReSukiSU 换成 BakaSU，编 4.19 mt6893 内核，产出可刷的 AnyKernel3 zip。
+# 依据：BUILD_NOTES_本地实编.md（手机已跑通）+ 上游 main.yaml（x86_64 runner 工具链）
+
+on:
+  workflow_dispatch:
+    inputs:
+      bakasu_ref:
+        description: "BakaSU 分支或标签（默认 main）"
+        required: false
+        default: "main"
+      kernel_config:
+        description: "defconfig 名称"
+        required: false
+        default: "mt6893_defconfig"
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout kernel tree (resukisu-susfs-kpm)
+        uses: actions/checkout@v4
+        with:
+          ref: resukisu-susfs-kpm
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Swap ReSukiSU -> BakaSU
+        env:
+          BAKASU_REF: ${{ github.event.inputs.bakasu_ref || 'main' }}
+        run: |
+          set -euo pipefail
+          git submodule deinit -f KernelSU || true
+          git config -f .gitmodules --remove-section submodule.KernelSU || true
+          rm -rf KernelSU .git/modules/KernelSU
+          git clone --depth=1 -b "${BAKASU_REF}" https://github.com/Baka-SU/BakaSU.git KernelSU
+          # BakaSU 的 Kbuild 要求 KernelSU/.git 存在，否则报
+          # "You should use BakaSU as a git submodule instead of copying code directly"
+          test -d KernelSU/.git || ( cd KernelSU && git init -q && git add -A \
+            && git -c user.email=ci@local -c user.name=ci commit -qm bakasu )
+          echo "BakaSU commit: $(git -C KernelSU rev-parse --short HEAD)"
+          ls KernelSU/kernel | head
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential curl flex \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi git \
+            libncurses5-dev libssl-dev python3 zip unzip
+
+      - name: Set up Proton Clang
+        run: git clone --depth=1 https://github.com/kdrag0n/proton-clang.git toolchain/proton-clang
+
+      - name: Prepare defconfig (BakaSU manual hook + optimizations)
+        run: |
+          set -euo pipefail
+          DEF="${{ github.event.inputs.kernel_config || 'mt6893_defconfig' }}"
+          SRC="arch/arm64/configs/${DEF}"
+          OUT="arch/arm64/configs/bakasu_${DEF}"
+          cp "$SRC" "$OUT"
+          # 清掉 ReSukiSU 及其 SUSFS 的全套 KSU 开关（BakaSU 不支持这些 SUSFS 选项）
+          sed -i -E '/^(# )?CONFIG_KSU/d' "$OUT"
+          # IKHEADERS 关掉（内核树里没有对应头文件时会报错）
+          sed -i -E 's/^CONFIG_IKHEADERS=.*/# CONFIG_IKHEADERS is not set/' "$OUT"
+          {
+            echo 'CONFIG_KSU=y'
+            echo 'CONFIG_KSU_MANUAL_HOOK=y'
+            echo '# CONFIG_KSU_TRACEPOINT_HOOK is not set'
+            echo 'CONFIG_KALLSYMS_ALL=y'
+          } >> "$OUT"
+          echo '--- 生成的 KSU 相关行 ---'
+          grep -nE 'KSU|IKHEADERS|KALLSYMS_ALL|NOMOUNT' "$OUT" || true
+          echo "DEFCONFIG_NAME=${OUT}" >> "$GITHUB_ENV"
+          echo "已生成 $OUT"
+
+      - name: Build kernel
+        env:
+          ARCH: arm64
+          SUBARCH: arm64
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/toolchain/proton-clang/bin:$PATH"
+          clang --version | head -1
+          make O=out ARCH=arm64 \
+            CC=clang HOSTCC=gcc HOSTCXX=g++ \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            "$DEFCONFIG_NAME"
+          make O=out ARCH=arm64 SUBARCH=arm64 \
+            CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm \
+            OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip \
+            HOSTCC=gcc HOSTCXX=g++ \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CONFIG_NO_ERROR_ON_MISMATCH=y \
+            -j"$(nproc)" 2>&1 | tee build.log
+          echo "=== 产物 ==="
+          ls -la out/arch/arm64/boot/Image* || true
+          echo "=== BakaSU 自检 ==="
+          grep -iE "BakaSU|KSU_VERSION|KERNEL_VERSION|Manual Hook" build.log | tail -8 || true
+
+      - name: Upload Image (artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Image-artifact
+          path: |
+            out/arch/arm64/boot/Image*
+            build.log
+          if-no-files-found: warn
+
+      - name: Package AnyKernel3 flashable zip
+        run: |
+          set -euo pipefail
+          git clone --depth=1 -b cupida-denniz https://github.com/DivitMittal/AnyKernel3.git AnyKernel3
+          if [ -f out/arch/arm64/boot/Image.gz-dtb ]; then
+            cp out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
+          else
+            cp out/arch/arm64/boot/Image AnyKernel3/
+          fi
+          cd AnyKernel3 && rm -rf .git
+          ZIP="BakaSU_OP6893_K9Pro5G_$(date +%Y%m%d%H%M).zip"
+          zip -r9 "$ZIP" . >/dev/null
+          mv "$ZIP" "$GITHUB_WORKSPACE/"
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+
+      - name: Upload flashable zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: BakaSU-OP6893-AnyKernel3
+          path: BakaSU_OP6893_K9Pro5G_*.zip
