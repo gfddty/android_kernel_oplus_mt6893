@@ -381,6 +381,9 @@ static int input_get_disposition(struct input_dev *dev,
 #ifdef CONFIG_KSU
 extern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);
 #endif
+#ifdef CONFIG_KSU
+extern void sched_assist_input_boost_trigger(void);
+#endif
 
 static void input_handle_event(struct input_dev *dev,
 			       unsigned int type, unsigned int code, int value)
@@ -389,6 +392,11 @@ static void input_handle_event(struct input_dev *dev,
 
 #ifdef CONFIG_KSU
 	ksu_handle_input_handle_event(&type, &code, &value);
+#endif
+
+#ifdef CONFIG_KSU
+	if (type == EV_KEY && code == BTN_TOUCH && value)
+		sched_assist_input_boost_trigger();
 #endif
 
 	if (disposition != INPUT_IGNORE_EVENT && type != EV_SYN)
