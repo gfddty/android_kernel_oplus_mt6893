@@ -29,9 +29,6 @@
 #include <linux/ip.h>
 #include <linux/audit.h>
 #include <linux/ipv6.h>
-#ifdef CONFIG_KSU_SUSFS
-#include <linux/susfs.h>
-#endif
 #include <net/ipv6.h>
 #include "avc.h"
 #include "avc_ss.h"
@@ -185,6 +182,7 @@ static void avc_dump_query(struct audit_buffer *ab, struct selinux_state *state,
 	int rc;
 	char *scontext;
 	u32 scontext_len;
+
 	rc = security_sid_to_context(state, ssid, &scontext, &scontext_len);
 
 	if (rc)
@@ -1015,9 +1013,6 @@ int avc_ss_reset(struct selinux_avc *avc, u32 seqno)
 {
 	struct avc_callback_node *c;
 	int rc = 0, tmprc;
-
-	if (unlikely(!avc))
-		return 0;
 
 	avc_flush(avc);
 
