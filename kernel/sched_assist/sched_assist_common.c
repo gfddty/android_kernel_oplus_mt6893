@@ -58,6 +58,21 @@ unsigned int ux_uclamp_value = 256;
 module_param_named(debug, param_ux_debug, uint, 0644);
 module_param_named(ux_uclamp_value, ux_uclamp_value, uint, 0664);
 
+/* OPLUS input boost fallback trigger for this kernel (called from input_event path). */
+void sched_assist_input_boost_trigger(void)
+{
+	int decay = READ_ONCE(sysctl_sched_assist_ib_duration_coedecay);
+
+	if (READ_ONCE(sysctl_slide_boost_enabled))
+		return;
+	if (decay <= 0)
+		decay = 1;
+	WRITE_ONCE(sysctl_input_boost_enabled, 1);
+	sched_assist_input_boost_duration = jiffies_to_msecs(jiffies) + 1000 / decay;
+	WRITE_ONCE(sysctl_boost_task_threshold, 102);
+}
+EXPORT_SYMBOL_GPL(sched_assist_input_boost_trigger);
+
 #define MAX_IMPT_SAVE_PID (2)
 pid_t save_impt_tgid[MAX_IMPT_SAVE_PID];
 pid_t save_top_app_tgid;
