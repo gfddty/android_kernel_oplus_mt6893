@@ -16,6 +16,8 @@ obj-y :=	open.o read_write.o file_table.o super.o \
 		fs_context.o fs_parser.o
 
 obj-$(CONFIG_KSU_SUSFS) += susfs.o
+# susfs: kernel_read() changed signature; our 4.19 uses the new (file, buf, count, pos) form
+CFLAGS_susfs.o += -DSUSFS_KERNEL_READ_NEW
 
 ifeq ($(CONFIG_BLOCK),y)
 obj-y +=	buffer.o block_dev.o direct-io.o mpage.o
