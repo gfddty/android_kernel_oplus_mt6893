@@ -13,11 +13,12 @@
 
 #define UX_LOAD_WINDOW 8000000
 #define DEFAULT_INPUT_BOOST_DURATION 1000
+#define DEFAULT_BOOST_TASK_THRESHOLD 51
 extern struct ux_sched_cputopo ux_sched_cputopo;
 u64 ux_task_load[NR_CPUS] = {0};
 u64 ux_load_ts[NR_CPUS] = {0};
 int sysctl_slide_boost_enabled = 0;
-int sysctl_boost_task_threshold = 51;
+int sysctl_boost_task_threshold = DEFAULT_BOOST_TASK_THRESHOLD;
 int sysctl_frame_rate = 60;
 
 void sched_assist_adjust_slide_param(unsigned int *maxtime) {
@@ -133,6 +134,7 @@ void adjust_sched_assist_input_ctrl(void) {
 	if (sysctl_slide_boost_enabled) {
 		sysctl_input_boost_enabled = 0;
 		sched_assist_input_boost_duration = 0;
+		WRITE_ONCE(sysctl_boost_task_threshold, DEFAULT_BOOST_TASK_THRESHOLD);
 		return;
 	}
 
@@ -141,6 +143,7 @@ void adjust_sched_assist_input_ctrl(void) {
 	} else {
 		sched_assist_input_boost_duration = 0;
 		sysctl_input_boost_enabled = 0;
+		WRITE_ONCE(sysctl_boost_task_threshold, DEFAULT_BOOST_TASK_THRESHOLD);
 	}
 }
 
