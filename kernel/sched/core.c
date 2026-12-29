@@ -25,6 +25,7 @@
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/sched.h>
+#undef CREATE_TRACE_POINTS
 #ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
 #include <trace/hooks/sched.h>
 #endif

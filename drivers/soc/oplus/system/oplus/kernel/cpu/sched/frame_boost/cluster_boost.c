@@ -1,6 +1,7 @@
 #include <linux/sched.h>
 #include <linux/sched/task.h>
 #include <linux/uaccess.h>
+#include <kernel/sched/sched.h>
 #include "../sched_assist/sa_common.h"
 #include "frame_ioctl.h"
 #include "frame_group.h"
