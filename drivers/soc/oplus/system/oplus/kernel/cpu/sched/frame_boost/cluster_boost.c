@@ -78,7 +78,7 @@ bool fbg_cluster_boost(struct task_struct *p, int *target_cpu)
 
 	preferred_cluster = fb_cluster[preferred_cluster_id];
 	preferred_cpus = &preferred_cluster->cpus;
-	cpumask_and(&search_cpus, &p->cpus_mask, cpu_active_mask);
+	cpumask_and(&search_cpus, &p->cpus_allowed, cpu_active_mask);
 	cpumask_and(&search_cpus, &search_cpus, preferred_cpus);
 
 	for_each_cpu(iter_cpu, &search_cpus) {
