@@ -114,7 +114,7 @@ struct ux_sched_cputopo {
 
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_JANKINFO)
 /* hot-thread */
-struct task_record {
+struct oplus_task_record {
 #define RECOED_WINSIZE			(1 << 8)
 #define RECOED_WINIDX_MASK		(RECOED_WINSIZE - 1)
 	u8 winidx;
@@ -145,7 +145,7 @@ struct oplus_task_struct {
 	u64 running_start_time;
 	u64 exec_calc_runtime;
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_JANKINFO)
-	struct task_record record[OPLUS_NR_CPUS];	/* 2*u64 */
+	struct oplus_task_record record[OPLUS_NR_CPUS];	/* 2*u64 */
 #endif
 	/* CONFIG_OPLUS_FEATURE_FRAME_BOOST */
 	struct list_head fbg_list;
@@ -384,7 +384,10 @@ bool test_set_inherit_ux(struct task_struct *task);
 bool test_task_identify_ux(struct task_struct *task, int id_type_ux);
 bool test_list_pick_ux(struct task_struct *task);
 int get_ux_state_type(struct task_struct *task);
-void sched_assist_target_comm(struct task_struct *task, const char *buf);
+/*
+ * The target tree already provides the legacy one-argument
+ * sched_assist_target_comm(); frame_boost does not use this new prototype.
+ */
 
 void update_ux_sched_cputopo(void);
 bool is_task_util_over(struct task_struct *tsk, int threshold);
