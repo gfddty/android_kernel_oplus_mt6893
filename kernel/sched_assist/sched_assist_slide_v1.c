@@ -211,11 +211,19 @@ int sysctl_sched_assist_input_boost_ctrl_handler(struct ctl_table *table, int wr
 	if (!write)
 		goto out;
 
-	/* Orms write just write this proc to tell us update input window */
-	sched_assist_input_boost_duration  = jiffies_to_msecs(jiffies) + DEFAULT_INPUT_BOOST_DURATION / sysctl_sched_assist_ib_duration_coedecay;
+	if (sysctl_input_boost_enabled) {
+		/* Orms write just write this proc to tell us update input window */
+		sched_assist_input_boost_duration = jiffies_to_msecs(jiffies) + DEFAULT_INPUT_BOOST_DURATION / sysctl_sched_assist_ib_duration_coedecay;
 #ifndef CONFIG_MACH_MT6877
-	sysctl_boost_task_threshold = 102;
+		WRITE_ONCE(sysctl_boost_task_threshold, 102);
 #endif
+	} else {
+		/* Disabling input boost must also drop the boosted threshold. */
+		sched_assist_input_boost_duration = 0;
+#ifndef CONFIG_MACH_MT6877
+		WRITE_ONCE(sysctl_boost_task_threshold, DEFAULT_BOOST_TASK_THRESHOLD);
+#endif
+	}
 out:
 	mutex_unlock(&sa_boost_mutex);
 	return result;
