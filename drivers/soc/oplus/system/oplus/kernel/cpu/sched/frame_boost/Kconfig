@@ -1,0 +1,10 @@
+config OPLUS_FEATURE_FRAME_BOOST
+	tristate "OPLUS vendor frame boost and SF boost"
+	depends on TRACEPOINTS
+	depends on CPUSETS
+	default n
+	help
+	  In-tree integration of the OPLUS vendor Frame Boost and SurfaceFlinger
+	  composition/SF Boost scheduler driver. It uses the Android vendor hook
+	  tracepoints exported by drivers/android/vendor_hooks.c and the legacy
+	  kernel/sched_assist slide/input boost state.

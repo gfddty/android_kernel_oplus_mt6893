@@ -6,13 +6,26 @@
 #include <linux/ioctl.h>
 #include <linux/compat.h>
 #include <linux/sysctl.h>
+#include <linux/version.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
 #include <../fs/proc/internal.h>
 
-#include <../kernel/oplus_cpu/sched/sched_assist/sa_common.h>
+#include "../sched_assist/sa_common.h"
 #include "frame_boost.h"
 #include "cluster_boost.h"
+
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 6, 0)
+/* 4.19 procfs still speaks struct file_operations. */
+#define proc_ops		file_operations
+#define proc_ioctl		unlocked_ioctl
+#define proc_compat_ioctl	compat_ioctl
+#define proc_open		open
+#define proc_read		read
+#define proc_write		write
+#define proc_lseek		llseek
+#define proc_release		release
+#endif
 
 static struct proc_dir_entry *frame_boost_proc;
 int stune_boost[BOOST_MAX_TYPE];

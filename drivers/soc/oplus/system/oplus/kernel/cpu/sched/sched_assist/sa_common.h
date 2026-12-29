@@ -12,9 +12,10 @@
 #include <linux/types.h>
 #include <linux/atomic.h>
 #include <linux/hashtable.h>
-#if IS_ENABLED(CONFIG_SCHED_WALT)
-#include <linux/sched/walt.h>
-#endif
+/*
+ * Target kernel keeps the MTK WALT state directly in task_struct (no
+ * vendor_data1 pointer), so the vendor WALT pointer helpers are unused here.
+ */
 
 
 #define ux_err(fmt, ...) \
@@ -348,16 +349,10 @@ static inline bool sched_assist_scene(unsigned int scene)
 
 static inline unsigned long oplus_task_util(struct task_struct *p)
 {
-#if IS_ENABLED(CONFIG_SCHED_WALT)
-	struct walt_task_struct *wts = (struct walt_task_struct *) p->android_vendor_data1;
-
-	return wts->demand_scaled;
-#else
 	return READ_ONCE(p->se.avg.util_avg);
-#endif
 }
 
-#if IS_ENABLED(CONFIG_SCHED_WALT)
+#if 0
 static inline u32 task_wts_sum(struct task_struct *tsk)
 {
 	struct walt_task_struct *wts = (struct walt_task_struct *) tsk->android_vendor_data1;

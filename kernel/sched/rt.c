@@ -4,6 +4,9 @@
  * policies)
  */
 #include "sched.h"
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+#include <trace/hooks/sched.h>
+#endif
 
 #include "pelt.h"
 
@@ -1028,6 +1031,10 @@ static void update_curr_rt(struct rq *rq)
 
 	curr->se.exec_start = now;
 	cgroup_account_cputime(curr, delta_exec);
+
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+	trace_android_vh_sched_stat_runtime_rt(curr, delta_exec);
+#endif
 
 	if (!rt_bandwidth_enabled())
 		return;

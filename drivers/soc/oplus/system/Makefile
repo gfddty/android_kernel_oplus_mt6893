@@ -67,5 +67,5 @@ obj-$(CONFIG_OPLUS_FEATURE_FDLEAK_CHECK)     += oplus_fdleak/
 
 #ifdef OPLUS_FEATURE_LAST_BOOT_REASON
 obj-$(CONFIG_OPLUS_FEATURE_LAST_BOOT_REASON) += last_boot_reason/
+obj-$(CONFIG_OPLUS_FEATURE_FRAME_BOOST) += oplus/kernel/cpu/sched/frame_boost/
 #endif /*OPLUS_FEATURE_LAST_BOOT_REASON*/
-

@@ -1,12 +1,12 @@
 #include <linux/sched.h>
 #include <linux/sched/task.h>
 #include <linux/uaccess.h>
-#include <../kernel/oplus_cpu/sched/sched_assist/sa_common.h>
+#include "../sched_assist/sa_common.h"
 #include "frame_ioctl.h"
 #include "frame_group.h"
 
-extern inline unsigned long capacity_of(int cpu);
-extern unsigned long cpu_util_without(int cpu, struct task_struct *p);
+extern unsigned long fbg_capacity_of(int cpu);
+extern unsigned long fbg_cpu_util_without(int cpu, struct task_struct *p);
 
 static DEFINE_RAW_SPINLOCK(preferred_cluster_id_lock);
 /*
@@ -89,7 +89,7 @@ bool fbg_cluster_boost(struct task_struct *p, int *target_cpu)
 			break;
 		}
 
-		spare_cap = max_t(long, capacity_of(iter_cpu) - cpu_util_without(iter_cpu, p), 0);
+		spare_cap = max_t(long, fbg_capacity_of(iter_cpu) - fbg_cpu_util_without(iter_cpu, p), 0);
 		if (spare_cap > max_spare_cap) {
 			max_spare_cap = spare_cap;
 			max_spare_cap_cpu = iter_cpu;

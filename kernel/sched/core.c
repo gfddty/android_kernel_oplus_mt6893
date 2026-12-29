@@ -25,6 +25,9 @@
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/sched.h>
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+#include <trace/hooks/sched.h>
+#endif
 #ifdef CONFIG_MTK_TASK_TURBO
 #include <mt-plat/turbo_common.h>
 #endif
@@ -3405,6 +3408,9 @@ int sched_fork(unsigned long clone_flags, struct task_struct *p)
 	unsigned long flags;
 	bool reset;
 
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+	trace_android_rvh_sched_fork(p);
+#endif
 	__sched_fork(clone_flags, p);
 	/*
 	 * We mark the process as NEW here. This guarantees that
@@ -3852,6 +3858,9 @@ static struct rq *finish_task_switch(struct task_struct *prev)
 		 * task and put them back on the free list.
 		 */
 		kprobe_flush_task(prev);
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+		trace_android_rvh_flush_task(prev);
+#endif
 
 		/* Task is done with its stack. */
 		put_task_stack(prev);

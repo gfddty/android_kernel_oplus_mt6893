@@ -101,3 +101,5 @@ source "drivers/soc/oplus/system/oplus_fdleak/Kconfig"
 #ifdef OPLUS_FEATURE_LAST_BOOT_REASON
 source "drivers/soc/oplus/system/last_boot_reason/Kconfig"
 #endif /*OPLUS_FEATURE_LAST_BOOT_REASON*/
+
+source "drivers/soc/oplus/system/oplus/kernel/cpu/sched/frame_boost/Kconfig"

@@ -30,6 +30,7 @@
 #include <linux/task_io_accounting.h>
 #include <linux/rseq.h>
 #include <linux/android_kabi.h>
+#include <linux/android_vendor.h>
 
 #ifdef CONFIG_OPLUS_FEATURE_AUDIO_OPT
 #include <linux/sched_assist/sched_assist_status.h>
@@ -1523,6 +1524,16 @@ struct task_struct {
 
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_FDLEAK_CHECK)
 	unsigned int fdleak_flag;
+#endif
+
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+	/*
+	 * OPLUS vendor frame boost/SF boost keeps its per-task state in this
+	 * reserved area (struct oplus_task_struct from vendor sa_common.h).
+	 * 32 u64 slots cover the current layout with spare room for optional
+	 * JANKINFO/FDLEAK fields.
+	 */
+	ANDROID_OEM_DATA_ARRAY(1, 32);
 #endif
 
 	/*

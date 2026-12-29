@@ -86,6 +86,9 @@
 #include "binder_alloc.h"
 #include "binder_internal.h"
 #include "binder_trace.h"
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+#include <trace/hooks/binder.h>
+#endif
 
 #ifdef OPLUS_FEATURE_HANS_FREEZE
 #include <linux/hans.h>
@@ -3481,6 +3484,11 @@ static int binder_proc_transaction(struct binder_transaction *t,
 		binder_enqueue_work_ilocked(&t->work, &node->async_todo);
 	}
 
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+	trace_android_vh_binder_proc_transaction_end(current, proc->tsk,
+		thread ? thread->task : NULL, t->code, pending_async, !oneway);
+#endif
+
 	if (!pending_async) {
 #ifdef OPLUS_FEATURE_SCHED_ASSIST
 		if (thread && thread->task) {
@@ -4216,6 +4224,9 @@ static void binder_transaction(struct binder_proc *proc,
 		target_proc->outstanding_txns++;
 		binder_inner_proc_unlock(target_proc);
 		wake_up_interruptible_sync(&target_thread->wait);
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+		trace_android_vh_binder_restore_priority(in_reply_to, current);
+#endif
 #ifdef OPLUS_FEATURE_SCHED_ASSIST
 		if (sysctl_sched_assist_enabled && !proc->proc_type) {
 			binder_unset_inherit_ux(thread->task);
@@ -4347,6 +4358,9 @@ err_invalid_target_handle:
 
 	BUG_ON(thread->return_error.cmd != BR_OK);
 	if (in_reply_to) {
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+		trace_android_vh_binder_restore_priority(in_reply_to, current);
+#endif
 #ifdef CONFIG_MTK_TASK_TURBO
 		if (thread->task && in_reply_to->inherit_task == thread->task) {
 			binder_stop_turbo_inherit(thread->task);
@@ -4914,6 +4928,9 @@ static int binder_wait_for_work(struct binder_thread *thread,
 			list_add(&thread->waiting_thread_node,
 				 &proc->waiting_threads);
 #endif /* OPLUS_FEATURE_SCHED_ASSIST */
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+		trace_android_vh_binder_wait_for_work(do_proc_work, thread, proc);
+#endif
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_JANKINFO)
 		android_vh_binder_wait_for_work_hanlder(NULL,
 			do_proc_work, thread, proc);
@@ -4979,6 +4996,9 @@ retry:
 		}
 #ifdef CONFIG_MTK_TASK_TURBO
 		binder_stop_turbo_inherit(current);
+#endif
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+		trace_android_vh_binder_restore_priority(NULL, current);
 #endif
 		binder_restore_priority(current, proc->default_priority);
 	}
@@ -5237,6 +5257,9 @@ retry:
 			trd->sender_pid =
 				task_tgid_nr_ns(sender,
 						task_active_pid_ns(current));
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+			trace_android_vh_sync_txn_recvd(thread->task, t_from->task);
+#endif
 #ifdef OPLUS_FEATURE_SCHED_ASSIST
 			if (sysctl_sched_assist_enabled) {
 				binder_set_inherit_ux(thread->task, t_from->task);

@@ -831,3 +831,6 @@ CONFIG_USB_RTL8152=y
 
 # NoMount (VFS path redirection, fs/nomount -> NoMount submodule)
 CONFIG_NOMOUNT=y
+
+# OPLUS vendor Frame Boost / SurfaceFlinger SF Boost
+CONFIG_OPLUS_FEATURE_FRAME_BOOST=y

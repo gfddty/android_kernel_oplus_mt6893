@@ -16,7 +16,7 @@
 #include <trace/events/sched.h>
 #include <trace/events/task.h>
 
-#include <../kernel/oplus_cpu/sched/sched_assist/sa_common.h>
+#include "../sched_assist/sa_common.h"
 #include "frame_boost.h"
 #include "cluster_boost.h"
 #include "frame_debug.h"
@@ -878,7 +878,7 @@ static void update_frame_zone(struct frame_group *grp, u64 wallclock)
 }
 
 extern struct reciprocal_value reciprocal_value(u32 d);
-struct reciprocal_value schedtune_spc_rdiv;
+static struct reciprocal_value fbg_schedtune_spc_rdiv;
 static long schedtune_margin(unsigned long util, long boost)
 {
 	long long margin = 0;
@@ -897,7 +897,7 @@ static long schedtune_margin(unsigned long util, long boost)
 	} else
 		margin = -util * boost;
 
-	margin = reciprocal_divide(margin, schedtune_spc_rdiv);
+	margin = reciprocal_divide(margin, fbg_schedtune_spc_rdiv);
 
 	if (boost < 0)
 		margin *= -1;
@@ -1437,7 +1437,7 @@ static bool group_task_fits_cluster_cpus(struct task_struct *tsk,
 	return true;
 }
 
-inline unsigned long capacity_of(int cpu)
+unsigned long fbg_capacity_of(int cpu)
 {
 	return cpu_rq(cpu)->cpu_capacity;
 }
@@ -1473,7 +1473,7 @@ static inline unsigned long _task_util_est(struct task_struct *p)
 	return max(ue.ewma, (ue.enqueued & ~UTIL_AVG_UNCHANGED));
 }
 
-unsigned long cpu_util_without(int cpu, struct task_struct *p)
+unsigned long fbg_cpu_util_without(int cpu, struct task_struct *p)
 {
 	struct cfs_rq *cfs_rq;
 	unsigned int util;
@@ -1639,7 +1639,7 @@ retry:
 			goto out;
 		}
 
-		spare_cap = max_t(long, capacity_of(iter_cpu) - cpu_util_without(iter_cpu, p), 0);
+		spare_cap = max_t(long, fbg_capacity_of(iter_cpu) - fbg_cpu_util_without(iter_cpu, p), 0);
 		if (spare_cap > max_spare_cap) {
 			max_spare_cap = spare_cap;
 			max_spare_cap_cpu = iter_cpu;
@@ -1899,7 +1899,7 @@ int frame_group_init(void)
 	grp->preferred_cluster = NULL;
 	grp->available_cluster = NULL;
 
-	schedtune_spc_rdiv = reciprocal_value(100);
+	fbg_schedtune_spc_rdiv = reciprocal_value(100);
 
 	if (!build_clusters()) {
 		ret = -1;
