@@ -31,6 +31,7 @@ struct oplus_sched_cluster {
 extern int num_sched_clusters;
 /* FIXME */
 #define MAX_CLS_NUM 5
+struct rq;
 extern struct oplus_sched_cluster *fb_cluster[MAX_CLS_NUM];
 
 bool frame_boost_enabled(void);

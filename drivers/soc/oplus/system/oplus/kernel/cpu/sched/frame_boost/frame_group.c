@@ -130,8 +130,8 @@ static void insert_cluster(struct oplus_sched_cluster *cluster, struct list_head
 	struct list_head *iter = head;
 
 	list_for_each_entry(tmp, head, list) {
-		if (arch_scale_cpu_capacity(cpumask_first(&cluster->cpus))
-			< arch_scale_cpu_capacity(cpumask_first(&tmp->cpus)))
+		if (arch_scale_cpu_capacity(NULL, cpumask_first(&cluster->cpus))
+			< arch_scale_cpu_capacity(NULL, cpumask_first(&tmp->cpus)))
 			break;
 		iter = &tmp->list;
 	}
@@ -170,12 +170,12 @@ static inline void add_cluster(const struct cpumask *cpus, struct list_head *hea
 	unsigned long capacity = 0, insert_capacity = 0;
 	struct oplus_sched_cluster *cluster = NULL;
 
-	capacity = arch_scale_cpu_capacity(cpumask_first(cpus));
+	capacity = arch_scale_cpu_capacity(NULL, cpumask_first(cpus));
 	/* If arch_capacity is no different between mid cluster and max cluster,
 	 * just combind them
 	 */
 	list_for_each_entry_rcu(cluster, head, list) {
-		insert_capacity = arch_scale_cpu_capacity(cpumask_first(&cluster->cpus));
+		insert_capacity = arch_scale_cpu_capacity(NULL, cpumask_first(&cluster->cpus));
 		if (capacity == insert_capacity) {
 			ofb_debug("insert cluster=%*pbl is same as exist cluster=%*pbl\n",
 				cpumask_pr_args(cpus), cpumask_pr_args(&cluster->cpus));
@@ -756,7 +756,7 @@ static inline u64 scale_exec_time(u64 delta, struct rq *rq)
 	}
 
 	task_exec_scale = DIV64_U64_ROUNDUP(cur_freq *
-				arch_scale_cpu_capacity(cpu),
+				arch_scale_cpu_capacity(NULL, cpu),
 				max_freq);
 
 	return (delta * task_exec_scale) >> 10;
@@ -1470,6 +1470,9 @@ static inline unsigned long _task_util_est(struct task_struct *p)
 {
 	struct util_est ue = READ_ONCE(p->se.avg.util_est);
 
+#ifndef UTIL_AVG_UNCHANGED
+#define UTIL_AVG_UNCHANGED 0x1
+#endif
 	return max(ue.ewma, (ue.enqueued & ~UTIL_AVG_UNCHANGED));
 }
 
@@ -1601,7 +1604,7 @@ bool set_frame_group_task_to_perfer_cpu(struct task_struct *p, int *target_cpu)
 		return false;
 
 retry:
-	cpumask_and(&search_cpus, p->cpus_ptr, cpu_online_mask);
+	cpumask_and(&search_cpus, &p->cpus_allowed, cpu_online_mask);
 	cpumask_and(&search_cpus, &search_cpus, &cluster->cpus);
 	cpu_nums = cpumask_weight(&search_cpus);
 
@@ -1910,7 +1913,7 @@ int frame_group_init(void)
 	for_each_sched_cluster(cluster)
 		ofb_debug("num_cluster=%d id=%d cpumask=%*pbl capacity=%lu num_cpus=%d\n",
 			num_sched_clusters, cluster->id, cpumask_pr_args(&cluster->cpus),
-			arch_scale_cpu_capacity(cpumask_first(&cluster->cpus)),
+			arch_scale_cpu_capacity(NULL, cpumask_first(&cluster->cpus)),
 			num_possible_cpus());
 
 	register_syscore_ops(&fbg_syscore_ops);
